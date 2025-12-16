@@ -1,0 +1,262 @@
+{
+  "name": "DreamFlow",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -656,
+        -160
+      ],
+      "id": "b8b4cd7b-77b5-47c6-858a-f96b86d8ddae",
+      "name": "Telegram Trigger",
+      "webhookId": "4c5a20b2-90dd-44c7-a01b-b2431271cdc3",
+      "alwaysOutputData": false,
+      "credentials": {
+        "telegramApi": {
+          "id": "eAAP3JZeDiFBwJpy",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-pro",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-pro"
+        },
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        -160
+      ],
+      "id": "fefaec61-591f-4412-92f5-e60b896aa5ca",
+      "name": "Transcribe a recording",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "BAAs8BLkPEmwP2s3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -448,
+        -160
+      ],
+      "id": "3f040f35-2490-4a7c-bdd2-2b7a32776a88",
+      "name": "Get a file",
+      "webhookId": "25cff23e-965d-4dca-b04a-feebcae96333",
+      "credentials": {
+        "telegramApi": {
+          "id": "eAAP3JZeDiFBwJpy",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.content.parts[0].text }}"
+            }
+          ]
+        },
+        "options": {
+          "systemMessage": "You are a Dream Visualizer. \nYou must analyze the user's dream text and output valid JSON only.\nDo not add any markdown formatting (like ```json).\nStructure your response exactly like this:\n\n{\n  \"meaning\": \"A short, profound interpretation of the dream's psychological meaning (max 2 sentences).\",\n  \"video_prompt\": \"A hyper-realistic, cinematic movie scene description of the dream. Use keywords like 'IMAX quality', '4k resolution', 'photorealistic', 'highly detailed', 'depth of field', 'live action', 'anamorphic lens'. Describe the lighting and camera movement (e.g., 'slow dolly zoom', 'golden hour lighting'). Ensure the image is full screen and frameless. Do NOT include film borders, text overlays, or camera interface elements.\"\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -160
+      ],
+      "id": "0eeaf1fe-dd60-4774-988a-03289870aa92",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "BAAs8BLkPEmwP2s3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse the JSON from the AI\nconst aiOutput = JSON.parse($input.first().json.content.parts[0].text); // 'content' might be 'text' depending on your node\n\nreturn {\n  json: {\n    meaning: aiOutput.meaning,\n    prompt: aiOutput.video_prompt\n  }\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        -160
+      ],
+      "id": "caa70217-7141-4f42-80d7-e4162e1cc6f4",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "modelId": {
+          "__rl": true,
+          "value": "models/veo-3.0-generate-001",
+          "mode": "list",
+          "cachedResultName": "models/veo-3.0-generate-001"
+        },
+        "prompt": "={{ $json.prompt }}",
+        "options": {
+          "durationSeconds": 8,
+          "aspectRatio": "16:9"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        576,
+        -160
+      ],
+      "id": "dfb60271-73ef-4437-ae97-49e726679af2",
+      "name": "Generate a video",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "BAAs8BLkPEmwP2s3",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendVideo",
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "={{ $('Code in JavaScript').item.json.meaning }}"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        768,
+        -160
+      ],
+      "id": "1df97acd-8f32-4c81-8810-a943a5566231",
+      "name": "Send a video",
+      "webhookId": "d950ac9e-baef-4f03-9405-9173350c2d98",
+      "credentials": {
+        "telegramApi": {
+          "id": "eAAP3JZeDiFBwJpy",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Generate a video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate a video": {
+      "main": [
+        [
+          {
+            "node": "Send a video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "edf107e5-c301-47db-a5b7-7e57ef201d46",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "558d88703fb65b2d0e44613bc35916258b0f0bf983c5d4730c00c424b77ca36a"
+  },
+  "id": "SLgcNPfPx9aUXZgr",
+  "tags": []
+}
